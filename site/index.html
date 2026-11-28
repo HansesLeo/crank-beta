@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0a1812">
+  <title>Crank.</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <section id="setup" aria-label="Workout setup">
+      <header class="brand">
+        <h1>Crank<span>.</span></h1>
+        <p>Let’s crank it up!</p>
+      </header>
+      <div class="setup-grid">
+        <section class="glass">
+          <p class="label">Smart trainer</p>
+          <h2>Connect</h2>
+          <div class="actions">
+            <button id="connect" type="button">Connect trainer</button>
+            <button id="demo" type="button" class="secondary">Try demo</button>
+          </div>
+          <p id="connection-status" class="muted" role="status">Wake your trainer by pedaling, then connect.</p>
+          <p class="erg"><span aria-hidden="true"></span> ERG is always on for planned workouts.</p>
+        </section>
+        <section class="glass">
+          <p class="label">Workout</p>
+          <div class="picker">
+            <label>Collection<select id="collection"></select></label>
+            <label>Library workout<select id="preset"></select></label>
+            <label class="button secondary file-picker">Load CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
+          </div>
+          <p id="plan-summary" class="muted" role="status">Choose a workout to preview.</p>
+          <div class="ftp-settings">
+            <label>FTP (W)<input id="ftp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
+            <div id="zone-settings" hidden>
+              <p class="label">Zone ceilings (W)</p>
+              <div id="zone-inputs"></div>
+              <div class="zone-footer">
+                <p id="zone-hint" class="muted"></p>
+                <button id="reset-zones" class="text-button" type="button">Reset to FTP</button>
+              </div>
+            </div>
+          </div>
+          <div class="workout-actions">
+            <label class="checkbox"><input id="carry" type="checkbox" checked> Carry ±5 W changes forward</label>
+            <button id="start" type="button" disabled>Open workout</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="session" aria-label="Training session" hidden>
+      <div class="ride-heading">
+        <div><p class="wordmark">Crank<span>.</span></p><h1 id="ride-name"></h1></div>
+        <button id="back" class="secondary" type="button" hidden>Back to setup</button>
+      </div>
+      <div class="ride-grid">
+        <section class="glass time-card" aria-label="Workout timing">
+          <div class="ride-top">
+            <div class="interval-heading"><span id="zone" class="pill">FTP not set</span><span id="interval" class="muted"></span></div>
+            <div class="actions" id="ride-controls">
+              <button id="pause" class="secondary" type="button">Start</button>
+              <button id="skip" class="secondary" type="button">Skip</button>
+              <button id="stop" class="secondary" type="button">Stop</button>
+            </div>
+          </div>
+          <div>
+            <div class="remaining-heading"><p class="label">Remaining in interval</p><p id="next" class="muted"></p></div>
+            <p id="countdown" class="digits countdown">00:00</p>
+            <div class="track" aria-hidden="true"><div id="interval-bar" class="fill"></div></div>
+          </div>
+          <div class="time-footer">
+            <div><p class="label">Elapsed</p><p id="elapsed" class="digits small-time">00:00</p></div>
+            <div><p class="label">Total remaining</p><p id="remaining" class="digits small-time">00:00</p></div>
+          </div>
+          <p id="ride-status" class="muted" role="status"></p>
+        </section>
+        <section class="glass metric power" aria-label="Power">
+          <div class="metric-heading"><p class="label">Power</p><span id="power-delta" class="pill" hidden></span></div>
+          <div class="metric-line">
+            <p class="readout"><span id="watts" class="digits">–</span><span id="target-watts" class="target"></span><span class="unit">W</span></p>
+            <div class="power-buttons">
+              <button id="plus" class="secondary" type="button" aria-label="Increase target by 5 watts">+5</button>
+              <button id="minus" class="secondary" type="button" aria-label="Decrease target by 5 watts">−5</button>
+            </div>
+          </div>
+          <div class="track" aria-hidden="true"><div id="power-bar" class="fill"></div></div>
+        </section>
+        <section class="glass metric cadence" aria-label="Cadence">
+          <div class="metric-heading"><p class="label">Cadence</p><span id="cadence-delta" class="pill" hidden></span></div>
+          <p class="readout"><span id="rpm" class="digits">–</span><span id="target-rpm" class="target"></span><span class="unit">rpm</span></p>
+          <div id="cadence-track" class="track" aria-hidden="true"><div id="cadence-bar" class="fill"></div></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="glass timeline" aria-label="Workout timeline">
+      <header class="timeline-heading"><h2 class="label">Workout timeline</h2><div id="legend" aria-label="Power zones"></div></header>
+      <p id="empty-chart" class="muted">Choose a library workout or load a CSV to preview the intervals.</p>
+      <div id="chart" hidden>
+        <div class="chart-plot"><div id="blocks"></div><div id="playhead" hidden></div></div>
+        <div id="axis" class="axis"></div>
+        <p id="interval-detail" class="muted" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+  <dialog id="end-dialog">
+    <form method="dialog">
+      <h2>End workout?</h2>
+      <p>This will end the current training session.</p>
+      <div class="actions"><button class="secondary" value="cancel" autofocus>Keep riding</button><button value="end">End workout</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
