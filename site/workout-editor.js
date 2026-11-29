@@ -1,0 +1,151 @@
+import { encodeWorkoutFile, validFtp, validateWorkout } from "./workouts.js";
+
+export function createWorkoutEditor({ onPreview, onSave, onClose }) {
+  const form = document.getElementById("editor-form");
+  const list = document.getElementById("editor-intervals");
+  const template = document.getElementById("editor-interval");
+  const name = document.getElementById("editor-name");
+  const ftp = document.getElementById("editor-ftp");
+  const status = document.getElementById("editor-status");
+  let savedId = null;
+
+  function addRow(values, after = null) {
+    const row = template.content.firstElementChild.cloneNode(true);
+    for (const [field, value] of Object.entries(values)) {
+      row.elements.namedItem(field).value = value ?? "";
+    }
+    if (after) after.after(row);
+    else list.append(row);
+    return row;
+  }
+
+  function updateRowNumbers() {
+    [...list.children].forEach((row, index) => {
+      const number = index + 1;
+      row.querySelector("legend").textContent = `Interval ${number}`;
+      row.querySelector('[data-action="up"]').disabled = !row.previousElementSibling;
+      row.querySelector('[data-action="down"]').disabled = !row.nextElementSibling;
+      row.querySelector('[data-action="remove"]').disabled = list.children.length === 1;
+      for (const button of row.querySelectorAll("[data-action]")) {
+        button.setAttribute("aria-label", `${button.textContent} interval ${number}`);
+      }
+    });
+  }
+
+  function readDraft(preview = false) {
+    const enteredFtp = validFtp(ftp.valueAsNumber);
+    if ((!enteredFtp && ftp.value !== "") || ftp.validity.badInput) {
+      throw new Error("Enter FTP as a positive whole number, or leave it empty.");
+    }
+    const intervals = [...list.children].map((row, index) => {
+      const { minutes, seconds, target, unit, cadence } = row.elements;
+      const readNumber = (input, fallback) =>
+        input.value === "" && !input.validity.badInput ? fallback : input.valueAsNumber;
+      const min = readNumber(minutes, 0);
+      const sec = readNumber(seconds, 0);
+      if (!Number.isSafeInteger(min) || min < 0 || !Number.isFinite(sec) || sec < 0 || sec >= 60) {
+        throw new Error(`Interval ${index + 1} needs whole minutes and seconds below 60.`);
+      }
+      return {
+        seconds: min * 60 + sec,
+        target: target.valueAsNumber,
+        unit: unit.value,
+        cadence: readNumber(cadence, null)
+      };
+    });
+    const title = name.value.trim() || (preview ? "Untitled workout" : "");
+    return { workout: validateWorkout({ name: title, intervals }), ftp: enteredFtp };
+  }
+
+  function refreshPreview() {
+    try {
+      const draft = readDraft(true);
+      status.textContent = onPreview(draft.workout, draft.ftp);
+    } catch (error) {
+      onPreview(null, null);
+      status.textContent = error.message;
+    }
+  }
+
+  function open(workout, id, currentFtp) {
+    savedId = id;
+    document.getElementById("editor-title").textContent = id ? "Edit workout" :
+      workout ? "Edit a copy" : "Create workout";
+    name.value = workout ? workout.name + (id ? "" : " (copy)") : "";
+    ftp.value = currentFtp;
+    list.replaceChildren();
+    if (workout) {
+      for (const interval of workout.intervals) {
+        const minutes = Math.floor(interval.seconds / 60);
+        addRow({ ...interval, minutes, seconds: interval.seconds - minutes * 60 });
+      }
+    } else {
+      addRow({ minutes: 5, seconds: 0 });
+    }
+    updateRowNumbers();
+    refreshPreview();
+    name.focus();
+  }
+
+  form.addEventListener("input", refreshPreview);
+  document.getElementById("editor-add").addEventListener("click", () => {
+    const unit = list.lastElementChild.elements.namedItem("unit").value;
+    const row = addRow({ minutes: 5, seconds: 0, unit });
+    updateRowNumbers();
+    refreshPreview();
+    row.elements.namedItem("minutes").focus();
+  });
+  list.addEventListener("click", event => {
+    const button = event.target.closest("[data-action]");
+    if (!button || button.disabled) return;
+    const row = button.closest("fieldset");
+    let focus = button;
+    switch (button.dataset.action) {
+      case "up":
+        row.previousElementSibling.before(row);
+        break;
+      case "down":
+        row.nextElementSibling.after(row);
+        break;
+      case "duplicate": {
+        const values = Object.fromEntries([...row.elements].filter(field => field.name)
+          .map(field => [field.name, field.value]));
+        focus = addRow(values, row).elements.namedItem("minutes");
+        break;
+      }
+      case "remove":
+        focus = (row.nextElementSibling || row.previousElementSibling).elements.namedItem("minutes");
+        row.remove();
+        break;
+    }
+    updateRowNumbers();
+    refreshPreview();
+    (focus.disabled ? row.elements.namedItem("minutes") : focus).focus();
+  });
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    try {
+      const draft = readDraft();
+      onSave(draft.workout, savedId, draft.ftp);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+  document.getElementById("editor-export").addEventListener("click", () => {
+    try {
+      const { workout } = readDraft();
+      const url = URL.createObjectURL(new Blob([encodeWorkoutFile(workout)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${workout.name}.crank.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = "Workout file ready to share.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+  document.getElementById("editor-close").addEventListener("click", onClose);
+  return { open };
+}

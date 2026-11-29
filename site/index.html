@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=2">
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <main class="shell">
@@ -32,7 +32,12 @@
           <div class="picker">
             <label>Collection<select id="collection"></select></label>
             <label>Library workout<select id="preset"></select></label>
-            <label class="button secondary file-picker">Load CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
+          </div>
+          <label>My workouts<select id="saved-workout"></select></label>
+          <div class="actions">
+            <button id="create-workout" type="button" class="secondary">Create workout</button>
+            <button id="edit-workout" type="button" class="secondary" disabled>Edit a copy</button>
+            <label class="button secondary file-picker">Import workout<input id="import-workout" type="file" accept=".json,.csv,application/json,text/csv"></label>
           </div>
           <p id="plan-summary" class="muted" role="status">Choose a workout to preview.</p>
           <div class="ftp-settings">
@@ -52,6 +57,26 @@
           </div>
         </section>
       </div>
+    </section>
+
+    <section id="workout-editor" aria-labelledby="editor-title" hidden>
+      <header class="builder-heading">
+        <div><p class="brand-name">Crank<span>.</span></p><h1 id="editor-title">Create workout</h1></div>
+        <button id="editor-close" class="secondary" type="button">Cancel</button>
+      </header>
+      <form id="editor-form" class="glass builder-form" novalidate>
+        <div class="builder-fields">
+          <label>Workout name<input id="editor-name" type="text" required></label>
+          <label>FTP (W)<input id="editor-ftp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
+        </div>
+        <p id="editor-status" class="muted" role="status"></p>
+        <div id="editor-intervals"></div>
+        <button id="editor-add" type="button" class="secondary">Add interval</button>
+        <div class="actions">
+          <button type="submit">Save workout</button>
+          <button id="editor-export" type="button" class="secondary">Download workout file</button>
+        </div>
+      </form>
     </section>
 
     <section id="session" aria-label="Training session" hidden>
@@ -119,7 +144,7 @@
 
     <section id="timeline" class="glass timeline" aria-label="Workout timeline">
       <header class="timeline-heading"><h2 class="label">Workout timeline</h2><div id="legend" aria-label="Power zones"></div></header>
-      <p id="empty-chart" class="muted">Choose a library workout or load a CSV to preview the intervals.</p>
+      <p id="empty-chart" class="muted">Select, create, or import a workout to preview the intervals.</p>
       <div id="chart" hidden>
         <div class="chart-plot"><div id="blocks"></div><div id="playhead" hidden></div></div>
         <div id="axis" class="axis"></div>
@@ -127,6 +152,28 @@
       </div>
     </section>
   </main>
+  <template id="editor-interval">
+    <fieldset class="builder-interval">
+      <legend></legend>
+      <div class="interval-fields">
+        <div class="duration-fields">
+          <label>Minutes<input name="minutes" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Seconds<input name="seconds" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div>
+        <div class="target-fields">
+          <label>Target<input name="target" type="number" min="0" step="any" inputmode="decimal" required></label>
+          <label>Unit<select name="unit"><option value="watts">Watts</option><option value="percent_ftp">% FTP</option></select></label>
+        </div>
+        <label>Cadence (rpm)<input name="cadence" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
+      </div>
+      <div class="actions interval-tools">
+        <button type="button" class="secondary" data-action="up">Move up</button>
+        <button type="button" class="secondary" data-action="down">Move down</button>
+        <button type="button" class="secondary" data-action="duplicate">Duplicate</button>
+        <button type="button" class="text-button" data-action="remove">Remove</button>
+      </div>
+    </fieldset>
+  </template>
   <dialog id="end-dialog">
     <form method="dialog">
       <h2>End workout?</h2>

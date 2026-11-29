@@ -1,4 +1,6 @@
 import { connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE } from "./trainer.js";
+import { createWorkoutEditor } from "./workout-editor.js";
+import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js";
 
 const $ = id => document.getElementById(id);
 const ZONE_CEILINGS = [55, 75, 90, 105, 120];
@@ -8,6 +10,7 @@ const ZONES = [
 ];
 const DISPLAY_WINDOW_MS = 3000;
 const MAX_READING_AGE_MS = 3000;
+const WORKOUT_STORAGE_PREFIX = "crank.workout.v1:";
 const samples = { power: [], cadence: [] };
 const zoneInputs = ZONE_CEILINGS.map((_, index) => {
   const label = document.createElement("label");
@@ -21,7 +24,10 @@ const zoneInputs = ZONE_CEILINGS.map((_, index) => {
 });
 
 let collections = {};
+const savedWorkouts = loadSavedWorkouts();
 let imported = null;
+let pendingImport = 0;
+let editorOpener = null;
 let plan = null;
 let trainer = null;
 let connecting = false;
@@ -32,8 +38,7 @@ let chartKey = "";
 let chartedIntervals = null;
 
 function usableFtp() {
-  const value = $("ftp").valueAsNumber;
-  return Number.isSafeInteger(value) && value > 0 && value <= 32767 ? value : null;
+  return validFtp($("ftp").valueAsNumber);
 }
 
 function zoneLimits(ftp) {
@@ -64,25 +69,63 @@ function describeZone(zone) {
   return zone ? `Z${zone} · ${ZONES[zone - 1][0]}` : "FTP not set";
 }
 
-function setupPlan() {
+function selectedWorkout() {
   if (imported) return imported;
+  const saved = savedWorkouts.get($("saved-workout").value);
+  if (saved) return saved;
   const preset = collections[$("collection").value]?.find(item => item.name === $("preset").value);
   if (!preset) return null;
-  const ftp = usableFtp();
   return {
     name: preset.name,
-    relative: !ftp,
     intervals: preset.steps.map(([minutes, percent]) => ({
       seconds: minutes * 60,
-      watts: ftp ? Math.round(ftp * percent / 100) : percent,
+      target: percent,
+      unit: "percent_ftp",
       cadence: null
     }))
   };
 }
 
+function loadSavedWorkouts() {
+  const workouts = new Map();
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(WORKOUT_STORAGE_PREFIX)) continue;
+      try {
+        workouts.set(key.slice(WORKOUT_STORAGE_PREFIX.length), validateWorkout(JSON.parse(localStorage.getItem(key))));
+      } catch {
+        // An unreadable entry should not prevent the other workouts from loading.
+      }
+    }
+  } catch {
+    // Storage can be unavailable in a restricted browser session.
+  }
+  return workouts;
+}
+
+function populateSavedWorkouts() {
+  const options = [...savedWorkouts].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const prompt = options.length ? "Select a saved workout" : "No saved workouts yet";
+  $("saved-workout").replaceChildren(new Option(prompt, ""), ...options.map(([id, workout]) => new Option(workout.name, id)));
+  $("saved-workout").disabled = !options.length;
+}
+
 function populatePresets() {
   const options = collections[$("collection").value] || [];
   $("preset").replaceChildren(new Option("Select a workout", ""), ...options.map(item => new Option(item.name)));
+}
+
+function describeWorkout(workout) {
+  const duration = workout.intervals.reduce((total, interval) => total + interval.seconds, 0);
+  const powers = workout.intervals.map(interval => interval.watts ?? interval.percent);
+  const unit = workout.relative ? "% FTP" : "W";
+  const targets = workout.mixedUnits ? "Watts and % FTP" : `${Math.min(...powers)}–${Math.max(...powers)} ${unit}`;
+  return `${workout.name} · ${formatTime(duration)} · ${targets}`;
+}
+
+function exceedsTrainerPower(workout) {
+  return workout?.intervals.some(interval => interval.watts > MAX_TARGET_WATTS);
 }
 
 function updateSetup() {
@@ -96,54 +139,24 @@ function updateSetup() {
   $("zone-hint").textContent = limits ? `Z6 starts at ${limits.at(-1) + 1} W` : "Enter increasing whole-watt ceilings.";
   const invalidFtp = ($("ftp").value !== "" || $("ftp").validity.badInput) && !ftp;
   $("ftp").setAttribute("aria-invalid", String(invalidFtp));
-  plan = setupPlan();
-  const exceedsTarget = plan?.intervals.some(interval => interval.watts > 32767);
-  let summary = "Choose a workout to preview.";
-  if (plan) {
-    const duration = plan.intervals.reduce((total, interval) => total + interval.seconds, 0);
-    const powers = plan.intervals.map(interval => interval.watts);
-    summary = `${plan.name} · ${formatTime(duration)} · ${Math.min(...powers)}–${Math.max(...powers)} ${plan.relative ? "% FTP" : "W"}`;
-    if (plan.relative) summary += " · Enter FTP to start.";
-  }
+  plan = resolveWorkout(selectedWorkout(), ftp);
+  const exceedsTarget = exceedsTrainerPower(plan);
+  let summary = plan ? describeWorkout(plan) : "Choose a workout to preview.";
+  if (plan?.relative) summary += " · Enter FTP to start.";
   if (invalidFtp) summary = "Enter a positive whole number for FTP.";
   if (exceedsTarget) summary = "FTP is too high for this workout’s target watts.";
   $("plan-summary").textContent = summary;
-  if (!ride) drawTimeline(plan, plan?.relative ? zoneLimits(100) : limits);
+  if (!ride && $("workout-editor").hidden) {
+    $("empty-chart").textContent = "Select, create, or import a workout to preview the intervals.";
+    drawTimeline(plan, limits);
+  }
+  $("edit-workout").disabled = !plan;
+  $("edit-workout").textContent = $("saved-workout").value ? "Edit workout" : "Edit a copy";
   $("connect").textContent = trainer?.connected && !trainer.demo ? "Disconnect" : "Connect trainer";
   $("connect").disabled = connecting;
   $("demo").disabled = connecting || Boolean(trainer?.demo);
   $("start").disabled = connecting || !trainer?.connected || !plan || plan.relative ||
     invalidFtp || Boolean(ftp && !limits) || Boolean(exceedsTarget);
-}
-
-function readCsv(text, name) {
-  // The supported columns contain only numbers and fixed header names.
-  const rows = text.trim().split(/\r\n|\r|\n/).filter(line => line.trim());
-  const fields = row => row.split(",").map(cell => cell.trim().replace(/^"([^"]*)"$/, "$1").trim());
-  const headers = fields(rows.shift() || "");
-  const duration = headers.indexOf("duration_minutes");
-  const power = headers.indexOf("target_watts");
-  const cadenceColumn = headers.indexOf("target_cadence");
-  if (duration < 0 || power < 0 || headers.length !== (cadenceColumn < 0 ? 2 : 3)) {
-    throw new Error("CSV needs duration_minutes and target_watts, with optional target_cadence.");
-  }
-  const intervals = rows.map((row, index) => {
-    const cells = fields(row);
-    const seconds = Number(cells[duration]) * 60;
-    const watts = Number(cells[power]);
-    const cadence = cells[cadenceColumn] ? Number(cells[cadenceColumn]) : null;
-    if (cells.length !== headers.length || !Number.isFinite(seconds) || seconds <= 0 ||
-        !/^\+?\d+$/.test(cells[power]) || watts < 0 || watts > 32767 ||
-        (cadence !== null && (!Number.isSafeInteger(cadence) || cadence <= 0))) {
-      throw new Error(`Invalid duration, watts, or cadence on data row ${index + 1}.`);
-    }
-    return { seconds, watts, cadence };
-  });
-  if (!intervals.length) throw new Error("CSV needs at least one interval.");
-  if (!Number.isFinite(intervals.reduce((sum, interval) => sum + interval.seconds, 0))) {
-    throw new Error("The workout duration is too large.");
-  }
-  return { name, relative: false, intervals };
 }
 
 function formatTime(seconds) {
@@ -161,7 +174,8 @@ function drawTimeline(workout, limits, active = -1, position = null, targets = n
   }
   const intervals = workout.intervals;
   const total = intervals.reduce((sum, interval) => sum + interval.seconds, 0);
-  const powers = targets || intervals.map(interval => interval.watts);
+  const powers = targets || intervals.map(interval => interval.watts ?? interval.percent);
+  if (workout.relative) limits = workout.mixedUnits ? null : zoneLimits(100);
   const key = JSON.stringify([workout.name, intervals, powers, limits, active, workout.relative]);
   if (key !== chartKey) {
     if (intervals !== chartedIntervals) {
@@ -179,14 +193,16 @@ function drawTimeline(workout, limits, active = -1, position = null, targets = n
     }) : []));
     const peak = Math.max(1, ...powers);
     $("blocks").replaceChildren(...intervals.map((interval, index) => {
-      const watts = powers[index];
-      const zone = powerZone(watts, limits);
-      const description = `Interval ${index + 1} · ${formatTime(interval.seconds)} · ${watts} ${workout.relative ? "% FTP" : "W"}`;
+      const target = powers[index];
+      const unit = interval.watts === null ? "% FTP" : "W";
+      const zone = powerZone(target, limits);
+      let description = `Interval ${index + 1} · ${formatTime(interval.seconds)} · ${target} ${unit}`;
+      if (interval.cadence !== null) description += ` · ${interval.cadence} rpm`;
       const block = document.createElement("button");
       block.type = "button";
       block.className = `block${index === active ? " current" : index < active ? " past" : ""}`;
       block.style.flexGrow = interval.seconds;
-      block.style.height = `${Math.max(18, watts / peak * 100)}%`;
+      block.style.height = workout.mixedUnits ? "65%" : `${Math.max(18, target / peak * 100)}%`;
       block.style.backgroundColor = zone ? ZONES[zone - 1][1] : "#587a68";
       block.title = description;
       block.setAttribute("aria-label", description);
@@ -283,7 +299,7 @@ async function connect() {
 }
 
 function clampPower(watts) {
-  return Math.max(0, Math.min(32767, watts));
+  return Math.max(0, Math.min(MAX_TARGET_WATTS, watts));
 }
 
 function showMetric(field, value, target) {
@@ -519,7 +535,7 @@ async function runRide(state, connection) {
 }
 
 function startWorkout() {
-  if (ride || $("start").disabled || !trainer?.connected || !plan || plan.relative) return;
+  if (ride || !$("workout-editor").hidden || $("start").disabled || !trainer?.connected || !plan || plan.relative) return;
   ride = {
     workout: plan, limits: readZones(), carry: $("carry").checked, index: 0,
     remaining: plan.intervals[0].seconds, elapsed: 0, offset: 0, riddenTargets: [],
@@ -558,6 +574,56 @@ function adjustPower(delta) {
   ride.wake?.();
 }
 
+function openEditor(button, workout = null, id = null) {
+  pendingImport++;
+  editorOpener = button;
+  $("setup").hidden = true;
+  $("workout-editor").hidden = false;
+  window.scrollTo(0, 0);
+  editor.open(workout, id, $("ftp").value);
+}
+
+function closeEditor() {
+  $("workout-editor").hidden = true;
+  $("setup").hidden = false;
+  updateSetup();
+  editorOpener?.focus();
+}
+
+function saveEditedWorkout(workout, savedId, ftp) {
+  const id = savedId || crypto.randomUUID();
+  let saved = true;
+  try {
+    localStorage.setItem(WORKOUT_STORAGE_PREFIX + id, JSON.stringify(workout));
+  } catch {
+    saved = false;
+  }
+  savedWorkouts.set(id, workout);
+  populateSavedWorkouts();
+  imported = null;
+  $("preset").value = "";
+  $("saved-workout").value = id;
+  $("ftp").value = ftp ?? "";
+  closeEditor();
+  if (!saved) $("plan-summary").textContent += " · Browser storage is unavailable. Download a copy to keep it.";
+}
+
+const editor = createWorkoutEditor({
+  onPreview(workout, ftp) {
+    const preview = resolveWorkout(workout, ftp);
+    const limits = ftp === usableFtp() ? readZones() : ftp ? zoneLimits(ftp) : null;
+    $("empty-chart").textContent = "Enter an interval duration and target to see the preview.";
+    drawTimeline(preview, limits);
+    if (!preview) return "";
+    let details = describeWorkout(preview);
+    if (preview.relative) details += " · Enter FTP to preview the targets in watts.";
+    if (exceedsTrainerPower(preview)) details += " · A target is above the trainer limit at this FTP.";
+    return details;
+  },
+  onSave: saveEditedWorkout,
+  onClose: closeEditor
+});
+
 $("connect").addEventListener("click", connect);
 $("demo").addEventListener("click", () => {
   disconnect();
@@ -566,24 +632,45 @@ $("demo").addEventListener("click", () => {
   updateSetup();
 });
 $("collection").addEventListener("change", () => {
+  pendingImport++;
   imported = null;
+  $("saved-workout").value = "";
   populatePresets();
   updateSetup();
 });
-$("preset").addEventListener("change", () => { imported = null; updateSetup(); });
+$("preset").addEventListener("change", () => {
+  pendingImport++;
+  imported = null;
+  $("saved-workout").value = "";
+  updateSetup();
+});
+$("saved-workout").addEventListener("change", () => {
+  pendingImport++;
+  imported = null;
+  $("preset").value = "";
+  updateSetup();
+});
+$("create-workout").addEventListener("click", event => openEditor(event.currentTarget));
+$("edit-workout").addEventListener("click", event => {
+  const workout = selectedWorkout();
+  if (workout) openEditor(event.currentTarget, workout, $("saved-workout").value || null);
+});
 $("ftp").addEventListener("input", updateSetup);
 $("reset-zones").addEventListener("click", () => { resetZones(); updateSetup(); });
-$("csv").addEventListener("change", async event => {
+$("import-workout").addEventListener("change", async event => {
   const file = event.target.files[0];
   if (!file) return;
+  event.target.value = "";
+  const request = ++pendingImport;
   try {
-    imported = readCsv(await file.text(), file.name);
+    const workout = readWorkoutFile(await file.text(), file.name, file.type);
+    if (request !== pendingImport || ride) return;
+    imported = workout;
     $("preset").value = "";
+    $("saved-workout").value = "";
     updateSetup();
   } catch (error) {
-    $("plan-summary").textContent = error.message;
-  } finally {
-    event.target.value = "";
+    if (request === pendingImport && !ride) $("plan-summary").textContent = error.message;
   }
 });
 $("start").addEventListener("click", startWorkout);
@@ -626,6 +713,7 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", disconnect);
 
+populateSavedWorkouts();
 updateSetup();
 fetch(new URL("./library.json", import.meta.url))
   .then(response => {
