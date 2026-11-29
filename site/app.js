@@ -7,6 +7,7 @@ const ZONES = [
   ["Threshold", "#86cfa4"], ["VO₂max", "#c6f0d6"], ["Anaerobic", "#e8faef"]
 ];
 const DISPLAY_WINDOW_MS = 3000;
+const MAX_READING_AGE_MS = 3000;
 const samples = { power: [], cadence: [] };
 const zoneInputs = ZONE_CEILINGS.map((_, index) => {
   const label = document.createElement("label");
@@ -164,7 +165,7 @@ function drawTimeline(workout, limits, active = -1, position = null, targets = n
   const key = JSON.stringify([workout.name, intervals, powers, limits, active, workout.relative]);
   if (key !== chartKey) {
     if (intervals !== chartedIntervals) {
-      $("interval-detail").textContent = "Select an interval to see its duration and target.";
+      $("interval-detail").textContent = "Select an interval for details.";
       chartedIntervals = intervals;
     }
     chartKey = key;
@@ -204,11 +205,33 @@ function drawTimeline(workout, limits, active = -1, position = null, targets = n
 
 function onSample(data) {
   const now = performance.now();
+  const activeRide = ride?.running && !ride.paused && !ride.pauseRequested && !ride.stopRequested ? ride : null;
+  if (ride?.running) recordRideTime(ride, now);
   for (const field of Object.keys(samples)) {
-    if (Number.isFinite(data[field])) samples[field].push({ time: now, value: data[field] });
+    if (Number.isFinite(data[field])) {
+      const sample = { time: now, value: data[field] };
+      samples[field].push(sample);
+      if (activeRide) activeRide.stats.metrics[field].latest = sample;
+    }
     trimSamples(field, now);
   }
   if (ride?.running) renderLiveMetrics(ride);
+}
+
+function recordRideTime(state, now) {
+  const { stats, limits } = state;
+  if (stats.until === null) return;
+  const end = Math.min(now, stats.until);
+  for (const [field, metric] of Object.entries(stats.metrics)) {
+    if (!metric.latest) continue;
+    const { value, time } = metric.latest;
+    // Hold each raw reading until the next packet or until the reading goes stale.
+    const seconds = Math.max(0, Math.min(end, time + MAX_READING_AGE_MS) - stats.since) / 1000;
+    metric.seconds += seconds;
+    metric.weightedTotal += value * seconds;
+    if (field === "power" && limits) stats.zoneSeconds[powerZone(value, limits) - 1] += seconds;
+  }
+  stats.since = end;
 }
 
 function trimSamples(field, now) {
@@ -313,6 +336,59 @@ function renderRide(state) {
   ));
 }
 
+function showRideSummary(state) {
+  const { elapsed, limits, stats } = state;
+  for (const [field, metric] of Object.entries(stats.metrics)) {
+    $(`average-${field}`).textContent = metric.seconds ? Math.round(metric.weightedTotal / metric.seconds) : "—";
+  }
+  $("summary-title").textContent = elapsed > 0 ? "Nice work!" : "Workout complete";
+  $("summary-message").textContent = elapsed > 0
+    ? `You completed the workout. Active time was ${formatTime(Math.round(elapsed))}.`
+    : "There was no active riding time to summarize.";
+
+  const showZones = Boolean(limits && stats.metrics.power.seconds);
+  $("summary-zone-chart").hidden = !showZones;
+  $("summary-zone-note").textContent = !limits ? "Set FTP before a workout to see your time in each zone." :
+    !showZones ? "No measured power was recorded for this workout." : "Based on measured power during active riding time.";
+  if (showZones) renderZoneSummary(stats, elapsed);
+  $("ride-live").hidden = $("timeline").hidden = true;
+  $("ride-summary").hidden = false;
+  window.scrollTo(0, 0);
+  $("summary-title").focus({ preventScroll: true });
+}
+
+function renderZoneSummary(stats, elapsed) {
+  const zones = ZONES.map(([name, color], index) => ({
+    name: `Z${index + 1} ${name}`, color, seconds: stats.zoneSeconds[index]
+  }));
+  const missing = Math.max(0, elapsed - stats.metrics.power.seconds);
+  if (missing > 0.001) zones.push({ name: "No power reading", color: "#70837a", seconds: missing });
+  const total = zones.reduce((sum, zone) => sum + zone.seconds, 0);
+  const slices = [];
+  let covered = 0;
+  $("summary-zones").replaceChildren(...zones.map(({ name, color, seconds }) => {
+    const share = seconds / total * 100;
+    if (share > 0) {
+      slices.push(`${color} ${covered}% ${Math.min(100, covered + share)}%`);
+      covered += share;
+    }
+    const row = document.createElement("li");
+    const label = document.createElement("span");
+    label.className = "zone-key";
+    const swatch = document.createElement("i");
+    swatch.style.backgroundColor = color;
+    label.append(swatch, name);
+    const duration = document.createElement("span");
+    duration.textContent = formatTime(Math.round(seconds));
+    const percentage = document.createElement("span");
+    percentage.className = "zone-share";
+    percentage.textContent = `${share.toFixed(1)}%`;
+    row.append(label, duration, percentage);
+    return row;
+  }));
+  $("zone-pie").style.backgroundImage = `conic-gradient(${slices.join(", ")})`;
+}
+
 async function keepScreenAwake() {
   if (ride?.running && document.visibilityState === "visible" && !wakeLock) {
     const currentRide = ride;
@@ -352,6 +428,7 @@ async function applyTarget(connection, watts) {
 
 async function runRide(state, connection) {
   let controlled = false;
+  let completed = false;
   let result = "";
   try {
     for (let index = 0; index < state.workout.intervals.length && !state.stopRequested; index++) {
@@ -372,7 +449,11 @@ async function runRide(state, connection) {
           }
           await connection.command(pause ? STOP_OR_PAUSE : START, pause ? [PAUSE] : []);
           state.paused = pause;
-          if (!pause) state.started = true;
+          if (pause) {
+            for (const metric of Object.values(state.stats.metrics)) metric.latest = null;
+          } else {
+            state.started = true;
+          }
           sentPower = null;
           if (state.stopRequested || state.pauseRequested !== state.paused) continue;
         }
@@ -393,16 +474,25 @@ async function runRide(state, connection) {
         if (state.skipRequested || state.pauseRequested !== state.paused ||
             (!state.paused && sentPower !== clampPower(interval.watts + state.offset))) continue;
         const tick = performance.now();
-        await waitForRideTick(state, state.paused ? 100 : Math.min(100, state.remaining * 1000));
+        const duration = Math.min(100, state.remaining * 1000);
         if (!state.paused) {
-          const seconds = Math.min(state.remaining, (performance.now() - tick) / 1000);
+          state.stats.since = tick;
+          state.stats.until = tick + state.remaining * 1000;
+        }
+        await waitForRideTick(state, state.paused ? 100 : duration);
+        if (!state.paused) {
+          const now = performance.now();
+          recordRideTime(state, now);
+          state.stats.until = null;
+          const seconds = Math.min(state.remaining, (now - tick) / 1000);
           state.remaining -= seconds;
           state.elapsed += seconds;
         }
       }
     }
-    if (!state.stopRequested) state.remaining = 0;
-    result = state.stopRequested ? "Workout stopped." : "Workout complete.";
+    completed = !state.stopRequested;
+    if (completed) state.remaining = 0;
+    result = completed ? "Workout complete." : "Workout stopped.";
   } catch (error) {
     result = error.message;
   } finally {
@@ -410,6 +500,7 @@ async function runRide(state, connection) {
       try {
         await connection.command(STOP_OR_PAUSE, [STOP]);
       } catch (error) {
+        completed = false;
         result = `Could not confirm that the trainer stopped: ${error.message}`;
         disconnect();
       }
@@ -423,6 +514,7 @@ async function runRide(state, connection) {
     $("ride-controls").hidden = true;
     $("plus").disabled = $("minus").disabled = true;
     $("back").hidden = false;
+    if (completed) showRideSummary(state);
   }
 }
 
@@ -431,12 +523,22 @@ function startWorkout() {
   ride = {
     workout: plan, limits: readZones(), carry: $("carry").checked, index: 0,
     remaining: plan.intervals[0].seconds, elapsed: 0, offset: 0, riddenTargets: [],
+    stats: {
+      since: 0, until: null, zoneSeconds: ZONES.map(() => 0),
+      metrics: {
+        power: { latest: null, seconds: 0, weightedTotal: 0 },
+        cadence: { latest: null, seconds: 0, weightedTotal: 0 }
+      }
+    },
     started: false, paused: true, pauseRequested: true,
     skipRequested: false, stopRequested: false, running: true
   };
   $("setup").hidden = true;
   $("session").hidden = false;
+  $("ride-summary").hidden = true;
+  $("ride-live").hidden = false;
   $("ride-name").textContent = plan.name;
+  $("ride-name").title = plan.name;
   $("ride-controls").hidden = false;
   $("plus").disabled = $("minus").disabled = false;
   $("back").hidden = true;
@@ -512,6 +614,7 @@ $("back").addEventListener("click", () => {
   ride = null;
   $("session").hidden = true;
   $("setup").hidden = false;
+  $("timeline").hidden = false;
   updateSetup();
 });
 document.addEventListener("visibilitychange", () => {

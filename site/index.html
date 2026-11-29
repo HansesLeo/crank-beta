@@ -13,7 +13,7 @@
   <main class="shell">
     <section id="setup" aria-label="Workout setup">
       <header class="brand">
-        <h1>Crank<span>.</span></h1>
+        <h1 class="brand-name">Crank<span>.</span></h1>
         <p>Let’s crank it up!</p>
       </header>
       <div class="setup-grid">
@@ -56,10 +56,10 @@
 
     <section id="session" aria-label="Training session" hidden>
       <div class="ride-heading">
-        <div><p class="wordmark">Crank<span>.</span></p><h1 id="ride-name"></h1></div>
+        <div class="ride-title"><p class="brand-name">Crank<span>.</span></p><h1 id="ride-name"></h1></div>
         <button id="back" class="secondary" type="button" hidden>Back to setup</button>
       </div>
-      <div class="ride-grid">
+      <div id="ride-live" class="ride-grid">
         <section class="glass time-card" aria-label="Workout timing">
           <div class="ride-top">
             <div class="interval-heading"><span id="zone" class="pill">FTP not set</span><span id="interval" class="muted"></span></div>
@@ -83,7 +83,7 @@
         <section class="glass metric power" aria-label="Power">
           <div class="metric-heading"><p class="label">Power</p><span id="power-delta" class="pill" hidden></span></div>
           <div class="metric-line">
-            <p class="readout"><span id="watts" class="digits">–</span><span id="target-watts" class="target"></span><span class="unit">W</span></p>
+            <p class="readout"><span id="watts" class="digits">—</span><span id="target-watts" class="digits target"></span><span class="unit">W</span></p>
             <div class="power-buttons">
               <button id="plus" class="secondary" type="button" aria-label="Increase target by 5 watts">+5</button>
               <button id="minus" class="secondary" type="button" aria-label="Decrease target by 5 watts">−5</button>
@@ -93,13 +93,31 @@
         </section>
         <section class="glass metric cadence" aria-label="Cadence">
           <div class="metric-heading"><p class="label">Cadence</p><span id="cadence-delta" class="pill" hidden></span></div>
-          <p class="readout"><span id="rpm" class="digits">–</span><span id="target-rpm" class="target"></span><span class="unit">rpm</span></p>
+          <p class="readout"><span id="rpm" class="digits">—</span><span id="target-rpm" class="digits target"></span><span class="unit">rpm</span></p>
           <div id="cadence-track" class="track" aria-hidden="true"><div id="cadence-bar" class="fill"></div></div>
         </section>
       </div>
+      <section id="ride-summary" class="glass ride-summary" aria-labelledby="summary-title" hidden>
+        <div class="summary-heading">
+          <h2 id="summary-title" tabindex="-1">Nice work!</h2>
+          <p id="summary-message" class="muted"></p>
+        </div>
+        <dl class="summary-metrics">
+          <div><dt class="label">Average power</dt><dd><span id="average-power" class="digits">—</span> <span class="unit">W</span></dd></div>
+          <div><dt class="label">Average cadence</dt><dd><span id="average-cadence" class="digits">—</span> <span class="unit">rpm</span></dd></div>
+        </dl>
+        <div class="zone-summary">
+          <h3>Time in power zones</h3>
+          <p id="summary-zone-note" class="muted"></p>
+          <div id="summary-zone-chart" class="summary-zone-chart" hidden>
+            <div id="zone-pie" class="zone-pie" aria-hidden="true"></div>
+            <ul id="summary-zones" class="summary-zones" role="list"></ul>
+          </div>
+        </div>
+      </section>
     </section>
 
-    <section class="glass timeline" aria-label="Workout timeline">
+    <section id="timeline" class="glass timeline" aria-label="Workout timeline">
       <header class="timeline-heading"><h2 class="label">Workout timeline</h2><div id="legend" aria-label="Power zones"></div></header>
       <p id="empty-chart" class="muted">Choose a library workout or load a CSV to preview the intervals.</p>
       <div id="chart" hidden>
