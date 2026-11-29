@@ -341,9 +341,9 @@ function showRideSummary(state) {
   for (const [field, metric] of Object.entries(stats.metrics)) {
     $(`average-${field}`).textContent = metric.seconds ? Math.round(metric.weightedTotal / metric.seconds) : "—";
   }
-  $("summary-title").textContent = elapsed > 0 ? "Nice work!" : "Workout complete";
+  $("summary-title").textContent = elapsed > 0 ? "What a Crank this was!" : "Workout complete";
   $("summary-message").textContent = elapsed > 0
-    ? `You completed the workout. Active time was ${formatTime(Math.round(elapsed))}.`
+    ? `Recover and see you for the next Crank! Active time was ${formatTime(Math.round(elapsed))}.`
     : "There was no active riding time to summarize.";
 
   const showZones = Boolean(limits && stats.metrics.power.seconds);
