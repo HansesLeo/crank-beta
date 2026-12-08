@@ -20,13 +20,13 @@ h1,h2,.digits,.brand-name{font-family:Space,Inter,sans-serif;font-weight:600}
 .brand-name span{color:var(--mint)}
 .brand p{color:var(--muted);margin-top:8px;font-size:1.125rem}
 .glass{background:#ffffff0f;border:1px solid #ffffff20;border-radius:28px;padding:clamp(16px,2.5vw,30px);backdrop-filter:blur(8px);min-width:0}
-.glass>*+*{margin-top:14px}
+.glass>*+*,.trainer-controls>*+*{margin-top:14px}
 .label{font-size:.875rem;color:var(--muted);text-transform:uppercase;letter-spacing:.105em;font-weight:600}
 .glass h2:not(.label){font-size:1.65rem}
 .muted{color:var(--muted);line-height:1.5}
 .setup-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gap)}
 .setup-grid:has(#virtual-shift:not([hidden])){grid-template-columns:minmax(0,640px);justify-content:center}
-.trainer-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.trainer-row{display:grid;gap:8px}
 .connection-mode>*+*{margin-top:12px}
 .shift-console{
   display:grid;grid-template-columns:minmax(0,1fr) clamp(6.5rem,28%,9rem);align-items:center;
@@ -161,7 +161,7 @@ dialog p{margin:12px 0 20px}
   .interval-fields{grid-template-columns:minmax(0,1fr)}
   .interval-fields>label{max-width:150px}
   .trainer-panel{padding:12px}
-  .trainer-panel>*+*,#virtual-shift>*+*{margin-top:8px}
+  .trainer-panel>*+*,.trainer-controls>*+*,#virtual-shift>*+*{margin-top:8px}
   .trainer-row .actions{gap:6px}
   .trainer-row button{font-size:.85rem;padding-inline:8px}
 }
@@ -236,7 +236,11 @@ dialog p{margin:12px 0 20px}
   #setup .glass{padding:10px}
   #setup .glass>*+*{margin-top:8px}
   #setup .trainer-panel{padding-block:8px}
-  #setup .trainer-panel>*+*,#virtual-shift>*+*{margin-top:6px}
+  #setup .trainer-panel>*+*,.trainer-controls>*+*,#virtual-shift>*+*{margin-top:6px}
+  .trainer-panel:has(#virtual-shift:not([hidden])){
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px
+  }
+  #setup .trainer-panel>#virtual-shift{margin-top:0}
   .shift-console{padding:8px}
   .shift-buttons{gap:6px}
   .shift-buttons button{min-height:44px}

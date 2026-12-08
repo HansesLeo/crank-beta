@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
   <script type="module" src="./app.js?v=8"></script>
 </head>
 <body>
@@ -18,23 +18,25 @@
       </header>
       <div class="setup-grid">
         <section class="glass trainer-panel">
-          <p class="label">Smart trainer</p>
-          <div class="trainer-row">
-            <h2 id="connect-heading">Connect</h2>
-            <div class="actions">
-              <button id="connect" type="button">Connect trainer</button>
-              <button id="demo" type="button" class="secondary">Try demo</button>
+          <div class="trainer-controls">
+            <p class="label">Smart trainer</p>
+            <div class="trainer-row">
+              <h2 id="connect-heading">Connect</h2>
+              <div class="actions">
+                <button id="connect" type="button">Connect trainer</button>
+                <button id="demo" type="button" class="secondary">Try demo</button>
+              </div>
             </div>
-          </div>
-          <div class="trainer-row">
-            <h2 id="mode-heading">Mode</h2>
-            <div id="trainer-mode" class="actions" role="group" aria-labelledby="mode-heading">
-              <button type="button" data-mode="workouts" aria-pressed="true">Planned workouts</button>
-              <button type="button" data-mode="shift" class="secondary" aria-pressed="false">Virtual Shift</button>
+            <p id="connection-status" class="muted" role="status">Wake your trainer by pedaling, then connect.</p>
+            <div class="trainer-row">
+              <h2 id="mode-heading">Mode</h2>
+              <div id="trainer-mode" class="actions" role="group" aria-labelledby="mode-heading">
+                <button type="button" data-mode="workouts" aria-pressed="true">Planned workouts</button>
+                <button type="button" data-mode="shift" class="secondary" aria-pressed="false">Virtual Shift</button>
+              </div>
             </div>
+            <p id="planned-erg" class="erg"><span aria-hidden="true"></span> ERG is always on for planned workouts.</p>
           </div>
-          <p id="connection-status" class="muted" role="status">Wake your trainer by pedaling, then connect.</p>
-          <p id="planned-erg" class="erg"><span aria-hidden="true"></span> ERG is always on for planned workouts.</p>
           <section id="virtual-shift" class="connection-mode" aria-labelledby="shift-title" hidden>
             <h2 id="shift-title">Virtual Shift</h2>
             <div class="shift-console">
