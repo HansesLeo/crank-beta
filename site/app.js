@@ -1,4 +1,6 @@
-import { connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE } from "./trainer.js";
+import {
+  connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE, BLUETOOTH_UNAVAILABLE
+} from "./trainer.js?v=4";
 import { createWorkoutEditor } from "./workout-editor.js?v=3";
 import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js?v=3";
 
@@ -544,6 +546,7 @@ function startWorkout() {
   };
   $("setup").hidden = true;
   $("session").hidden = false;
+  $("ride-live").append($("timeline"));
   $("ride-summary").hidden = true;
   $("ride-live").hidden = false;
   $("ride-name").textContent = plan.name;
@@ -694,6 +697,7 @@ $("back").addEventListener("click", () => {
   ride = null;
   $("session").hidden = true;
   $("setup").hidden = false;
+  $("setup").parentElement.append($("timeline"));
   $("timeline").hidden = false;
   updateSetup();
 });
@@ -737,4 +741,5 @@ async function loadLibrary() {
 
 populateSavedWorkouts();
 updateSetup();
+if (!navigator.bluetooth?.requestDevice) $("connection-status").textContent = BLUETOOTH_UNAVAILABLE;
 void loadLibrary();

@@ -9,6 +9,7 @@ export const START = 0x07;
 export const STOP_OR_PAUSE = 0x08;
 export const STOP = 0x01;
 export const PAUSE = 0x02;
+export const BLUETOOTH_UNAVAILABLE = "Trainer pairing requires Web Bluetooth. Try demo or use Chrome on a computer or Android.";
 
 export function decodeBikeData(data) {
   const flags = data.getUint16(0, true);
@@ -81,8 +82,8 @@ class BluetoothTrainer {
 }
 
 export async function connectTrainer(onSample, onDisconnected) {
-  if (!navigator.bluetooth) {
-    throw new Error("Open Crank in Chrome with Bluetooth enabled to connect a trainer.");
+  if (!navigator.bluetooth?.requestDevice) {
+    throw new Error(BLUETOOTH_UNAVAILABLE);
   }
   const device = await navigator.bluetooth.requestDevice({
     filters: [

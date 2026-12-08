@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
-  <link rel="stylesheet" href="./styles.css?v=3">
-  <script type="module" src="./app.js?v=3"></script>
+  <link rel="stylesheet" href="./styles.css?v=4">
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <main class="shell">
@@ -29,16 +29,16 @@
         </section>
         <section class="glass">
           <p class="label">Workout</p>
+          <div class="actions workout-file-actions">
+            <label class="button secondary file-picker">Import workout<input id="import-workout" type="file" accept=".json,.csv,application/json,text/csv"></label>
+            <button id="create-workout" type="button" class="secondary">Create workout</button>
+            <button id="edit-workout" type="button" class="secondary" disabled>Edit a copy</button>
+          </div>
           <div class="picker">
             <label>Collection<select id="collection"></select></label>
             <label>Library workout<select id="preset"></select></label>
           </div>
           <label>My workouts<select id="saved-workout"></select></label>
-          <div class="actions">
-            <button id="create-workout" type="button" class="secondary">Create workout</button>
-            <button id="edit-workout" type="button" class="secondary" disabled>Edit a copy</button>
-            <label class="button secondary file-picker">Import workout<input id="import-workout" type="file" accept=".json,.csv,application/json,text/csv"></label>
-          </div>
           <p id="plan-summary" class="muted" role="status">Choose a workout to preview.</p>
           <div class="ftp-settings">
             <label>FTP (W)<input id="ftp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
@@ -83,18 +83,16 @@
     <section id="session" aria-label="Training session" hidden>
       <div class="ride-heading">
         <div class="ride-title"><p class="brand-name">Crank<span>.</span></p><h1 id="ride-name"></h1></div>
+        <div class="actions" id="ride-controls">
+          <button id="pause" class="secondary" type="button">Start</button>
+          <button id="skip" class="secondary" type="button">Skip</button>
+          <button id="stop" class="secondary" type="button">Stop</button>
+        </div>
         <button id="back" class="secondary" type="button" hidden>Back to setup</button>
       </div>
       <div id="ride-live" class="ride-grid">
         <section class="glass time-card" aria-label="Workout timing">
-          <div class="ride-top">
-            <div class="interval-heading"><span id="zone" class="pill">FTP not set</span><span id="interval" class="muted"></span></div>
-            <div class="actions" id="ride-controls">
-              <button id="pause" class="secondary" type="button">Start</button>
-              <button id="skip" class="secondary" type="button">Skip</button>
-              <button id="stop" class="secondary" type="button">Stop</button>
-            </div>
-          </div>
+          <div class="interval-heading"><span id="zone" class="pill">FTP not set</span><span id="interval" class="muted"></span></div>
           <div>
             <div class="remaining-heading"><p class="label">Remaining in interval</p><p id="next" class="muted"></p></div>
             <p id="countdown" class="digits countdown">00:00</p>
