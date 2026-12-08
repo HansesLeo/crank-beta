@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
   <link rel="stylesheet" href="./styles.css?v=5">
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </head>
 <body>
   <main class="shell">
@@ -19,12 +19,11 @@
       <div class="setup-grid">
         <section class="glass">
           <p class="label">Smart trainer</p>
-          <label>Mode
-            <select id="trainer-mode">
-              <option value="workouts">Planned workouts</option>
-              <option value="shift">Crank Virtual Shift</option>
-            </select>
-          </label>
+          <h2 id="mode-heading">Mode</h2>
+          <div id="trainer-mode" class="actions" role="group" aria-labelledby="mode-heading">
+            <button type="button" data-mode="workouts" aria-pressed="true">Planned workouts</button>
+            <button type="button" data-mode="shift" class="secondary" aria-pressed="false">Crank Virtual Shift</button>
+          </div>
           <div id="planned-connection" class="connection-mode">
             <h2>Connect</h2>
             <div class="actions">

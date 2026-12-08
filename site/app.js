@@ -16,6 +16,7 @@ const MAX_READING_AGE_MS = 3000;
 const WORKOUT_STORAGE_PREFIX = "crank.workout.v1:";
 const COACH_COLLECTION = "coach";
 const samples = { power: [], cadence: [] };
+const modeButtons = $("trainer-mode").querySelectorAll("button[data-mode]");
 const zoneInputs = ZONE_CEILINGS.map((_, index) => {
   const label = document.createElement("label");
   label.textContent = `Z${index + 1} max`;
@@ -125,6 +126,16 @@ function exceedsTrainerPower(workout) {
   return workout?.intervals.some(interval => interval.watts > MAX_TARGET_WATTS);
 }
 
+function updateModeButtons() {
+  const mode = $("virtual-shift").hidden ? "workouts" : "shift";
+  for (const button of modeButtons) {
+    const active = button.dataset.mode === mode;
+    button.setAttribute("aria-pressed", String(active));
+    button.classList.toggle("secondary", !active);
+    button.disabled = connecting || shiftBusy;
+  }
+}
+
 function updateSetup() {
   const ftp = usableFtp();
   if (ftp !== lastFtp) {
@@ -151,7 +162,7 @@ function updateSetup() {
   $("edit-workout").textContent = $("saved-workout").value ? "Edit workout" : "Edit a copy";
   $("connect").textContent = trainer?.connected && !trainer.demo ? "Disconnect" : "Connect trainer";
   $("connect").disabled = connecting;
-  $("trainer-mode").disabled = connecting || shiftBusy;
+  updateModeButtons();
   $("demo").disabled = connecting || Boolean(trainer?.demo);
   $("start").disabled = connecting || !trainer?.connected || !plan || plan.relative ||
     invalidFtp || Boolean(ftp && !limits) || Boolean(exceedsTarget);
@@ -626,11 +637,13 @@ const editor = createWorkoutEditor({
 
 const virtualShift = createVirtualShift(busy => {
   shiftBusy = busy;
-  $("trainer-mode").disabled = connecting || shiftBusy;
+  updateModeButtons();
 });
 
-$("trainer-mode").addEventListener("change", async event => {
-  const shifting = event.target.value === "shift";
+$("trainer-mode").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-mode]");
+  if (!button || button.disabled || button.getAttribute("aria-pressed") === "true") return;
+  const shifting = button.dataset.mode === "shift";
   if (shifting) {
     disconnect();
     $("connection-status").textContent = navigator.bluetooth?.requestDevice
