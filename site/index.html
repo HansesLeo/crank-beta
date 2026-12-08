@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
-  <link rel="stylesheet" href="./styles.css?v=5">
-  <script type="module" src="./app.js?v=6"></script>
+  <link rel="stylesheet" href="./styles.css?v=7">
+  <script type="module" src="./app.js?v=7"></script>
 </head>
 <body>
   <main class="shell">
@@ -36,12 +36,15 @@
           <section id="virtual-shift" class="connection-mode" aria-labelledby="shift-title" hidden>
             <h2 id="shift-title">Crank Virtual Shift</h2>
             <div class="shift-console">
-              <button id="downshift" type="button" class="secondary" disabled>Downshift</button>
-              <div class="shift-gear">
-                <p class="label" id="gear-label">Virtual gear</p>
-                <output id="virtual-gear" class="digits" aria-labelledby="gear-label">—</output>
+              <div class="shift-readout">
+                <p class="label" id="resistance-label">Resistance level</p>
+                <output id="shift-resistance" class="digits" aria-labelledby="resistance-label">—</output>
+                <p class="muted">Virtual gear <span id="virtual-gear">—</span></p>
               </div>
-              <button id="upshift" type="button" disabled>Upshift</button>
+              <div class="shift-buttons">
+                <button id="upshift" type="button" aria-label="Upshift" disabled>+</button>
+                <button id="downshift" type="button" class="secondary" aria-label="Downshift" disabled>−</button>
+              </div>
             </div>
             <p id="shift-status" class="muted" role="status">Stay in one physical gear and shift here.</p>
             <div class="actions">

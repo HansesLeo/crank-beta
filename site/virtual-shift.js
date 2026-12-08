@@ -11,7 +11,8 @@ export function createVirtualShift(onBusyChange) {
   const demoButton = document.getElementById("shift-demo");
   const down = document.getElementById("downshift");
   const up = document.getElementById("upshift");
-  const display = document.getElementById("virtual-gear");
+  const gearDisplay = document.getElementById("virtual-gear");
+  const resistanceDisplay = document.getElementById("shift-resistance");
   const status = document.getElementById("shift-status");
   const pairing = document.getElementById("shift-pairing");
   let connection = null;
@@ -30,7 +31,8 @@ export function createVirtualShift(onBusyChange) {
     demoButton.disabled = changingConnection;
     down.disabled = !connected || changingConnection || requestedGear === 1;
     up.disabled = !connected || changingConnection || requestedGear === gears.length;
-    display.textContent = confirmedGear ?? "—";
+    gearDisplay.textContent = confirmedGear ?? "—";
+    resistanceDisplay.textContent = confirmedGear === null ? "—" : gears[confirmedGear - 1] / 10;
     pairing.hidden = confirmedGear !== null || Boolean(connection?.demo);
     onBusyChange(changingConnection || shifting);
   }

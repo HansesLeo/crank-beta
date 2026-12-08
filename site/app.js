@@ -1,7 +1,7 @@
 import {
   connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE, BLUETOOTH_UNAVAILABLE
 } from "./trainer.js?v=5";
-import { createVirtualShift } from "./virtual-shift.js?v=5";
+import { createVirtualShift } from "./virtual-shift.js?v=7";
 import { createWorkoutEditor } from "./workout-editor.js?v=5";
 import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js?v=5";
 

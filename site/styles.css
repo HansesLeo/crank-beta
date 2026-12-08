@@ -28,14 +28,14 @@ h1,h2,.digits,.brand-name{font-family:Space,Inter,sans-serif;font-weight:600}
 .setup-grid:has(#virtual-shift:not([hidden])){grid-template-columns:minmax(0,640px);justify-content:center}
 .connection-mode>*+*{margin-top:12px}
 .shift-console{
-  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(6.5rem,28%,9rem);align-items:center;
   gap:clamp(8px,2vw,24px);padding:clamp(8px,2vw,16px);
   border:1px solid var(--track);border-radius:18px;background:#08150f54
 }
-.shift-console button{min-height:56px;padding-inline:8px}
-.shift-gear{text-align:center}
-.shift-gear .label{font-size:.72rem;letter-spacing:.07em}
-#virtual-gear{display:block;font-size:clamp(3rem,10vw,6rem);padding:4px 2px}
+.shift-buttons{display:grid;gap:8px}
+.shift-buttons button{min-height:56px;padding-inline:8px;font:600 1.75rem/1 Space,Inter,sans-serif}
+.shift-readout .label{font-size:.72rem;letter-spacing:.07em}
+#shift-resistance{display:block;font-size:clamp(2rem,8vw,4.75rem);padding:6px 0}
 #shift-pairing,#shift-status{font-size:.875rem;overflow-wrap:anywhere}
 .actions,.workout-actions,.zone-footer,.interval-heading,.remaining-heading,.metric-heading,.timeline-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .workout-actions,.remaining-heading,.metric-heading,.timeline-heading{justify-content:space-between}
@@ -159,7 +159,6 @@ dialog p{margin:12px 0 20px}
 @media(max-width:540px){
   .interval-fields{grid-template-columns:minmax(0,1fr)}
   .interval-fields>label{max-width:150px}
-  .shift-console button{font-size:.8rem}
 }
 @media(max-width:810px){
   .setup-grid{grid-template-columns:1fr}
