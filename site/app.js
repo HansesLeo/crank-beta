@@ -1,7 +1,7 @@
 import {
   connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE, BLUETOOTH_UNAVAILABLE
 } from "./trainer.js?v=5";
-import { createVirtualShift } from "./virtual-shift.js?v=7";
+import { createVirtualShift } from "./virtual-shift.js?v=8";
 import { createWorkoutEditor } from "./workout-editor.js?v=5";
 import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js?v=5";
 
@@ -36,7 +36,7 @@ let editorOpener = null;
 let plan = null;
 let trainer = null;
 let connecting = false;
-let shiftBusy = false;
+let shiftState = { connected: false, demo: false, busy: false };
 let ride = null;
 let wakeLock = null;
 let lastFtp = null;
@@ -126,13 +126,18 @@ function exceedsTrainerPower(workout) {
   return workout?.intervals.some(interval => interval.watts > MAX_TARGET_WATTS);
 }
 
-function updateModeButtons() {
+function updateTrainerControls() {
   const mode = $("virtual-shift").hidden ? "workouts" : "shift";
+  const activeTrainer = mode === "shift" ? shiftState : trainer;
+  const busy = connecting || shiftState.busy;
+  $("connect").textContent = activeTrainer?.connected && !activeTrainer.demo ? "Disconnect" : "Connect trainer";
+  $("connect").disabled = busy;
+  $("demo").disabled = busy || Boolean(activeTrainer?.demo);
   for (const button of modeButtons) {
     const active = button.dataset.mode === mode;
     button.setAttribute("aria-pressed", String(active));
     button.classList.toggle("secondary", !active);
-    button.disabled = connecting || shiftBusy;
+    button.disabled = busy;
   }
 }
 
@@ -160,10 +165,7 @@ function updateSetup() {
   }
   $("edit-workout").disabled = !plan;
   $("edit-workout").textContent = $("saved-workout").value ? "Edit workout" : "Edit a copy";
-  $("connect").textContent = trainer?.connected && !trainer.demo ? "Disconnect" : "Connect trainer";
-  $("connect").disabled = connecting;
-  updateModeButtons();
-  $("demo").disabled = connecting || Boolean(trainer?.demo);
+  updateTrainerControls();
   $("start").disabled = connecting || !trainer?.connected || !plan || plan.relative ||
     invalidFtp || Boolean(ftp && !limits) || Boolean(exceedsTarget);
 }
@@ -635,9 +637,9 @@ const editor = createWorkoutEditor({
   onClose: closeEditor
 });
 
-const virtualShift = createVirtualShift(busy => {
-  shiftBusy = busy;
-  updateModeButtons();
+const virtualShift = createVirtualShift(state => {
+  shiftState = state;
+  updateTrainerControls();
 });
 
 $("trainer-mode").addEventListener("click", async event => {
@@ -652,14 +654,21 @@ $("trainer-mode").addEventListener("click", async event => {
   } else {
     await virtualShift.close();
   }
-  $("planned-connection").hidden = $("workout-panel").hidden = $("timeline").hidden = shifting;
+  $("connection-status").hidden = $("planned-erg").hidden = $("workout-panel").hidden = $("timeline").hidden = shifting;
   $("virtual-shift").hidden = !shifting;
   updateSetup();
   window.scrollTo(0, 0);
 });
 
-$("connect").addEventListener("click", connect);
+$("connect").addEventListener("click", () => {
+  if ($("virtual-shift").hidden) void connect();
+  else void virtualShift.connect();
+});
 $("demo").addEventListener("click", () => {
+  if (!$("virtual-shift").hidden) {
+    void virtualShift.startDemo();
+    return;
+  }
   disconnect();
   trainer = demoTrainer(onSample);
   $("connection-status").textContent = "Demo trainer connected. Power and cadence are simulated.";

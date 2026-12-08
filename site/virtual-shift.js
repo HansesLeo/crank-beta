@@ -6,9 +6,7 @@ const MAX_GEARS = 12;
 const CONTROL_MESSAGE = "Trainer control is unavailable. Leave the other app connected for power and cadence only.";
 const READY_MESSAGE = "Stay in one physical gear and shift here.";
 
-export function createVirtualShift(onBusyChange) {
-  const connectButton = document.getElementById("shift-connect");
-  const demoButton = document.getElementById("shift-demo");
+export function createVirtualShift(onStateChange) {
   const down = document.getElementById("downshift");
   const up = document.getElementById("upshift");
   const gearDisplay = document.getElementById("virtual-gear");
@@ -25,16 +23,12 @@ export function createVirtualShift(onBusyChange) {
 
   function render() {
     const connected = Boolean(connection?.connected);
-    connectButton.textContent = connected ? "Disconnect" : "Connect trainer";
-    connectButton.disabled = changingConnection || shifting;
-    demoButton.hidden = connected;
-    demoButton.disabled = changingConnection;
     down.disabled = !connected || changingConnection || requestedGear === 1;
     up.disabled = !connected || changingConnection || requestedGear === gears.length;
     gearDisplay.textContent = confirmedGear ?? "—";
     resistanceDisplay.textContent = confirmedGear === null ? "—" : gears[confirmedGear - 1] / 10;
     pairing.hidden = confirmedGear !== null || Boolean(connection?.demo);
-    onBusyChange(changingConnection || shifting);
+    onStateChange({ connected, demo: Boolean(connection?.demo), busy: changingConnection || shifting });
   }
 
   function forgetConnection() {
@@ -90,10 +84,11 @@ export function createVirtualShift(onBusyChange) {
 
   async function connect() {
     if (changingConnection || shifting) return;
-    if (connection?.connected) {
+    if (connection?.connected && !connection.demo) {
       await close();
       return;
     }
+    if (connection?.demo) forgetConnection();
     changingConnection = true;
     status.textContent = "Select your trainer in Chrome's Bluetooth picker.";
     render();
@@ -146,19 +141,22 @@ export function createVirtualShift(onBusyChange) {
     }
   }
 
-  connectButton.addEventListener("click", connect);
-  demoButton.addEventListener("click", () => {
+  async function startDemo() {
+    if (changingConnection || shifting || connection?.demo) return;
+    if (connection) await close();
     const trainer = demoTrainer(() => {});
     trainer.resistanceRange = { minimum: 0, maximum: 100, increment: 1 };
     useConnection(trainer);
     render();
-  });
+  }
   down.addEventListener("click", () => { void shift(-1); });
   up.addEventListener("click", () => { void shift(1); });
   if (!navigator.bluetooth?.requestDevice) status.textContent = BLUETOOTH_UNAVAILABLE;
   render();
   return {
+    connect,
     close,
+    startDemo,
     disconnect: forgetConnection,
     show() {
       status.textContent = navigator.bluetooth?.requestDevice ? READY_MESSAGE : BLUETOOTH_UNAVAILABLE;

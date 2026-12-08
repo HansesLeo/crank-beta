@@ -26,6 +26,7 @@ h1,h2,.digits,.brand-name{font-family:Space,Inter,sans-serif;font-weight:600}
 .muted{color:var(--muted);line-height:1.5}
 .setup-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gap)}
 .setup-grid:has(#virtual-shift:not([hidden])){grid-template-columns:minmax(0,640px);justify-content:center}
+.trainer-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .connection-mode>*+*{margin-top:12px}
 .shift-console{
   display:grid;grid-template-columns:minmax(0,1fr) clamp(6.5rem,28%,9rem);align-items:center;
@@ -159,6 +160,10 @@ dialog p{margin:12px 0 20px}
 @media(max-width:540px){
   .interval-fields{grid-template-columns:minmax(0,1fr)}
   .interval-fields>label{max-width:150px}
+  .trainer-panel{padding:12px}
+  .trainer-panel>*+*,#virtual-shift>*+*{margin-top:8px}
+  .trainer-row .actions{gap:6px}
+  .trainer-row button{font-size:.85rem;padding-inline:8px}
 }
 @media(max-width:810px){
   .setup-grid{grid-template-columns:1fr}
@@ -230,6 +235,11 @@ dialog p{margin:12px 0 20px}
   #setup .brand p{margin-top:4px;font-size:1rem}
   #setup .glass{padding:10px}
   #setup .glass>*+*{margin-top:8px}
+  #setup .trainer-panel{padding-block:8px}
+  #setup .trainer-panel>*+*,#virtual-shift>*+*{margin-top:6px}
+  .shift-console{padding:8px}
+  .shift-buttons{gap:6px}
+  .shift-buttons button{min-height:44px}
   .workout-file-actions{gap:6px}
   .workout-file-actions .button,.workout-file-actions button{padding-inline:10px}
 
