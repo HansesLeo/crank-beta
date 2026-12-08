@@ -1,6 +1,6 @@
 import { connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE } from "./trainer.js";
-import { createWorkoutEditor } from "./workout-editor.js";
-import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js";
+import { createWorkoutEditor } from "./workout-editor.js?v=3";
+import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js?v=3";
 
 const $ = id => document.getElementById(id);
 const ZONE_CEILINGS = [55, 75, 90, 105, 120];
@@ -11,6 +11,7 @@ const ZONES = [
 const DISPLAY_WINDOW_MS = 3000;
 const MAX_READING_AGE_MS = 3000;
 const WORKOUT_STORAGE_PREFIX = "crank.workout.v1:";
+const COACH_COLLECTION = "coach";
 const samples = { power: [], cadence: [] };
 const zoneInputs = ZONE_CEILINGS.map((_, index) => {
   const label = document.createElement("label");
@@ -73,17 +74,7 @@ function selectedWorkout() {
   if (imported) return imported;
   const saved = savedWorkouts.get($("saved-workout").value);
   if (saved) return saved;
-  const preset = collections[$("collection").value]?.find(item => item.name === $("preset").value);
-  if (!preset) return null;
-  return {
-    name: preset.name,
-    intervals: preset.steps.map(([minutes, percent]) => ({
-      seconds: minutes * 60,
-      target: percent,
-      unit: "percent_ftp",
-      cadence: null
-    }))
-  };
+  return collections[$("collection").value]?.find(item => item.name === $("preset").value) ?? null;
 }
 
 function loadSavedWorkouts() {
@@ -113,7 +104,9 @@ function populateSavedWorkouts() {
 
 function populatePresets() {
   const options = collections[$("collection").value] || [];
-  $("preset").replaceChildren(new Option("Select a workout", ""), ...options.map(item => new Option(item.name)));
+  const prompt = $("collection").value === COACH_COLLECTION && !options.length
+    ? "No approved workouts yet" : "Select a workout";
+  $("preset").replaceChildren(new Option(prompt, ""), ...options.map(item => new Option(item.name)));
 }
 
 function describeWorkout(workout) {
@@ -713,19 +706,35 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", disconnect);
 
-populateSavedWorkouts();
-updateSetup();
-fetch(new URL("./library.json", import.meta.url))
-  .then(response => {
-    if (!response.ok) throw new Error("Workout library could not be loaded.");
-    return response.json();
-  })
-  .then(library => {
-    collections = library;
-    $("collection").replaceChildren(...Object.keys(collections).map(
-      duration => new Option(`${duration} min`, duration)
+async function loadCatalogFile(filename) {
+  const response = await fetch(new URL(filename, import.meta.url), { cache: "no-cache" });
+  if (!response.ok) throw new Error("Workout library could not be loaded.");
+  return response.json();
+}
+
+async function loadLibrary() {
+  try {
+    const [library, approved] = await Promise.all([
+      loadCatalogFile("./library.json"),
+      loadCatalogFile("./public-workouts.json").then(workouts => workouts.map(validateWorkout)).catch(() => [])
+    ]);
+    collections = Object.fromEntries(Object.entries(library).map(([duration, presets]) => [
+      duration, presets.map(({ name, steps }) => ({
+        name,
+        intervals: steps.map(([minutes, target]) => ({ seconds: minutes * 60, target, unit: "percent_ftp", cadence: null }))
+      }))
+    ]));
+    collections[COACH_COLLECTION] = approved;
+    $("collection").replaceChildren(...Object.keys(collections).map(duration =>
+      new Option(duration === COACH_COLLECTION ? "Coach workouts" : `${duration} min`, duration)
     ));
     populatePresets();
     updateSetup();
-  })
-  .catch(error => { $("plan-summary").textContent = error.message; });
+  } catch (error) {
+    $("plan-summary").textContent = error.message;
+  }
+}
+
+populateSavedWorkouts();
+updateSetup();
+void loadLibrary();

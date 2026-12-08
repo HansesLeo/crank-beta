@@ -70,6 +70,17 @@ export function encodeWorkoutFile(workout) {
   return JSON.stringify({ format: FILE_FORMAT, version: FILE_VERSION, ...validateWorkout(workout) }, null, 2);
 }
 
+export function scaleWorkoutToFtp(workout, ftp) {
+  if (!workout.intervals.some(interval => interval.unit === "watts")) return workout;
+  if (!ftp) throw new Error("Enter the reference FTP to save watt targets as % FTP.");
+  const intervals = workout.intervals.map(interval => {
+    if (interval.unit === "percent_ftp") return interval;
+    const target = Number((interval.target * 100 / ftp).toFixed(4));
+    return { ...interval, target, unit: "percent_ftp" };
+  });
+  return { ...workout, intervals };
+}
+
 function readCsv(text, name) {
   // The supported columns contain only numbers and fixed header names.
   const rows = text.trim().split(/\r\n|\r|\n/).filter(line => line.trim());

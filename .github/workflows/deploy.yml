@@ -16,6 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
+      - name: Build coach workout collection
+        run: python build_public_workouts.py site/public-workouts.json
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

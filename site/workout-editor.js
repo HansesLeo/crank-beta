@@ -1,4 +1,4 @@
-import { encodeWorkoutFile, validFtp, validateWorkout } from "./workouts.js";
+import { encodeWorkoutFile, scaleWorkoutToFtp, validFtp, validateWorkout } from "./workouts.js?v=3";
 
 export function createWorkoutEditor({ onPreview, onSave, onClose }) {
   const form = document.getElementById("editor-form");
@@ -127,15 +127,16 @@ export function createWorkoutEditor({ onPreview, onSave, onClose }) {
     event.preventDefault();
     try {
       const draft = readDraft();
-      onSave(draft.workout, savedId, draft.ftp);
+      onSave(scaleWorkoutToFtp(draft.workout, draft.ftp), savedId, draft.ftp);
     } catch (error) {
       status.textContent = error.message;
     }
   });
   document.getElementById("editor-export").addEventListener("click", () => {
     try {
-      const { workout } = readDraft();
-      const url = URL.createObjectURL(new Blob([encodeWorkoutFile(workout)], { type: "application/json" }));
+      const { workout, ftp: referenceFtp } = readDraft();
+      const file = encodeWorkoutFile(scaleWorkoutToFtp(workout, referenceFtp));
+      const url = URL.createObjectURL(new Blob([file], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
       link.download = `${workout.name}.crank.json`;

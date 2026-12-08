@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
-  <link rel="stylesheet" href="./styles.css?v=2">
-  <script type="module" src="./app.js?v=2"></script>
+  <link rel="stylesheet" href="./styles.css?v=3">
+  <script type="module" src="./app.js?v=3"></script>
 </head>
 <body>
   <main class="shell">
@@ -67,8 +67,9 @@
       <form id="editor-form" class="glass builder-form" novalidate>
         <div class="builder-fields">
           <label>Workout name<input id="editor-name" type="text" required></label>
-          <label>FTP (W)<input id="editor-ftp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
+          <label>FTP (W)<input id="editor-ftp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional" aria-describedby="editor-ftp-help"></label>
         </div>
+        <p id="editor-ftp-help" class="muted">Workouts save as % FTP. Enter the reference FTP to convert targets in watts.</p>
         <p id="editor-status" class="muted" role="status"></p>
         <div id="editor-intervals"></div>
         <button id="editor-add" type="button" class="secondary">Add interval</button>
@@ -162,7 +163,7 @@
         </div>
         <div class="target-fields">
           <label>Target<input name="target" type="number" min="0" step="any" inputmode="decimal" required></label>
-          <label>Unit<select name="unit"><option value="watts">Watts</option><option value="percent_ftp">% FTP</option></select></label>
+          <label>Unit<select name="unit"><option value="percent_ftp">% FTP</option><option value="watts">Watts</option></select></label>
         </div>
         <label>Cadence (rpm)<input name="cadence" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
       </div>
