@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0a1812">
   <title>Crank.</title>
-  <link rel="stylesheet" href="./styles.css?v=4">
-  <script type="module" src="./app.js?v=4"></script>
+  <link rel="stylesheet" href="./styles.css?v=5">
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
   <main class="shell">
@@ -19,15 +19,40 @@
       <div class="setup-grid">
         <section class="glass">
           <p class="label">Smart trainer</p>
-          <h2>Connect</h2>
-          <div class="actions">
-            <button id="connect" type="button">Connect trainer</button>
-            <button id="demo" type="button" class="secondary">Try demo</button>
+          <label>Mode
+            <select id="trainer-mode">
+              <option value="workouts">Planned workouts</option>
+              <option value="shift">Crank Virtual Shift</option>
+            </select>
+          </label>
+          <div id="planned-connection" class="connection-mode">
+            <h2>Connect</h2>
+            <div class="actions">
+              <button id="connect" type="button">Connect trainer</button>
+              <button id="demo" type="button" class="secondary">Try demo</button>
+            </div>
+            <p id="connection-status" class="muted" role="status">Wake your trainer by pedaling, then connect.</p>
+            <p class="erg"><span aria-hidden="true"></span> ERG is always on for planned workouts.</p>
           </div>
-          <p id="connection-status" class="muted" role="status">Wake your trainer by pedaling, then connect.</p>
-          <p class="erg"><span aria-hidden="true"></span> ERG is always on for planned workouts.</p>
+          <section id="virtual-shift" class="connection-mode" aria-labelledby="shift-title" hidden>
+            <h2 id="shift-title">Crank Virtual Shift</h2>
+            <div class="shift-console">
+              <button id="downshift" type="button" class="secondary" disabled>Downshift</button>
+              <div class="shift-gear">
+                <p class="label" id="gear-label">Virtual gear</p>
+                <output id="virtual-gear" class="digits" aria-labelledby="gear-label">—</output>
+              </div>
+              <button id="upshift" type="button" disabled>Upshift</button>
+            </div>
+            <p id="shift-status" class="muted" role="status">Stay in one physical gear and shift here.</p>
+            <div class="actions">
+              <button id="shift-connect" type="button" class="secondary">Connect trainer</button>
+              <button id="shift-demo" type="button" class="secondary">Try demo</button>
+            </div>
+            <p id="shift-pairing" class="muted">Using another app? Pair it for power and cadence, and leave trainer resistance control to Crank.</p>
+          </section>
         </section>
-        <section class="glass">
+        <section id="workout-panel" class="glass">
           <p class="label">Workout</p>
           <div class="actions workout-file-actions">
             <label class="button secondary file-picker">Import workout<input id="import-workout" type="file" accept=".json,.csv,application/json,text/csv"></label>
@@ -69,7 +94,7 @@
           <label>Workout name<input id="editor-name" type="text" required></label>
           <label>FTP (W)<input id="editor-ftp" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional" aria-describedby="editor-ftp-help"></label>
         </div>
-        <p id="editor-ftp-help" class="muted">Workouts save as % FTP. Enter the reference FTP to convert targets in watts.</p>
+        <p id="editor-ftp-help" class="muted">Enter FTP to scale these watt targets when sharing or riding with a different FTP. Leave FTP blank for fixed watts.</p>
         <p id="editor-status" class="muted" role="status"></p>
         <div id="editor-intervals"></div>
         <button id="editor-add" type="button" class="secondary">Add interval</button>
@@ -159,10 +184,7 @@
           <label>Minutes<input name="minutes" type="number" min="0" step="1" inputmode="numeric"></label>
           <label>Seconds<input name="seconds" type="number" min="0" step="any" inputmode="decimal"></label>
         </div>
-        <div class="target-fields">
-          <label>Target<input name="target" type="number" min="0" step="any" inputmode="decimal" required></label>
-          <label>Unit<select name="unit"><option value="percent_ftp">% FTP</option><option value="watts">Watts</option></select></label>
-        </div>
+        <label>Target (W)<input name="target" type="number" min="0" step="1" inputmode="numeric" required></label>
         <label>Cadence (rpm)<input name="cadence" type="number" min="1" step="1" inputmode="numeric" placeholder="Optional"></label>
       </div>
       <div class="actions interval-tools">

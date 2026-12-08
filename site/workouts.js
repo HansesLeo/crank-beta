@@ -71,8 +71,7 @@ export function encodeWorkoutFile(workout) {
 }
 
 export function scaleWorkoutToFtp(workout, ftp) {
-  if (!workout.intervals.some(interval => interval.unit === "watts")) return workout;
-  if (!ftp) throw new Error("Enter the reference FTP to save watt targets as % FTP.");
+  if (!ftp) return workout;
   const intervals = workout.intervals.map(interval => {
     if (interval.unit === "percent_ftp") return interval;
     const target = Number((interval.target * 100 / ftp).toFixed(4));

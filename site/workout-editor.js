@@ -1,4 +1,4 @@
-import { encodeWorkoutFile, scaleWorkoutToFtp, validFtp, validateWorkout } from "./workouts.js?v=3";
+import { encodeWorkoutFile, scaleWorkoutToFtp, validFtp, validateWorkout } from "./workouts.js?v=5";
 
 export function createWorkoutEditor({ onPreview, onSave, onClose }) {
   const form = document.getElementById("editor-form");
@@ -9,14 +9,25 @@ export function createWorkoutEditor({ onPreview, onSave, onClose }) {
   const status = document.getElementById("editor-status");
   let savedId = null;
 
-  function addRow(values, after = null) {
+  function addRow(values, after = null, percent = undefined) {
     const row = template.content.firstElementChild.cloneNode(true);
     for (const [field, value] of Object.entries(values)) {
       row.elements.namedItem(field).value = value ?? "";
     }
+    if (percent !== undefined) row.dataset.percent = percent;
     if (after) after.after(row);
     else list.append(row);
     return row;
+  }
+
+  function showExistingTargets() {
+    const enteredFtp = validFtp(ftp.valueAsNumber);
+    for (const row of list.querySelectorAll("[data-percent]")) {
+      const percent = Number(row.dataset.percent);
+      const target = row.elements.namedItem("target");
+      target.value = enteredFtp ? Math.round(enteredFtp * percent / 100) : "";
+      target.placeholder = enteredFtp ? "" : `${percent}% FTP`;
+    }
   }
 
   function updateRowNumbers() {
@@ -38,7 +49,7 @@ export function createWorkoutEditor({ onPreview, onSave, onClose }) {
       throw new Error("Enter FTP as a positive whole number, or leave it empty.");
     }
     const intervals = [...list.children].map((row, index) => {
-      const { minutes, seconds, target, unit, cadence } = row.elements;
+      const { minutes, seconds, target, cadence } = row.elements;
       const readNumber = (input, fallback) =>
         input.value === "" && !input.validity.badInput ? fallback : input.valueAsNumber;
       const min = readNumber(minutes, 0);
@@ -46,10 +57,14 @@ export function createWorkoutEditor({ onPreview, onSave, onClose }) {
       if (!Number.isSafeInteger(min) || min < 0 || !Number.isFinite(sec) || sec < 0 || sec >= 60) {
         throw new Error(`Interval ${index + 1} needs whole minutes and seconds below 60.`);
       }
+      const percent = row.dataset.percent;
+      if (percent !== undefined && !enteredFtp && !preview) {
+        throw new Error(`Enter FTP or type new target watts for interval ${index + 1}.`);
+      }
       return {
         seconds: min * 60 + sec,
-        target: target.valueAsNumber,
-        unit: unit.value,
+        target: percent === undefined ? target.valueAsNumber : Number(percent),
+        unit: percent === undefined ? "watts" : "percent_ftp",
         cadence: readNumber(cadence, null)
       };
     });
@@ -77,20 +92,29 @@ export function createWorkoutEditor({ onPreview, onSave, onClose }) {
     if (workout) {
       for (const interval of workout.intervals) {
         const minutes = Math.floor(interval.seconds / 60);
-        addRow({ ...interval, minutes, seconds: interval.seconds - minutes * 60 });
+        const { target, unit, cadence } = interval;
+        const percent = unit === "percent_ftp" ? target : undefined;
+        addRow({ target, cadence, minutes, seconds: interval.seconds - minutes * 60 }, null, percent);
       }
     } else {
       addRow({ minutes: 5, seconds: 0 });
     }
+    showExistingTargets();
     updateRowNumbers();
     refreshPreview();
     name.focus();
   }
 
-  form.addEventListener("input", refreshPreview);
+  form.addEventListener("input", event => {
+    if (event.target === ftp) showExistingTargets();
+    if (event.target.name === "target") {
+      delete event.target.closest("fieldset").dataset.percent;
+      event.target.placeholder = "";
+    }
+    refreshPreview();
+  });
   document.getElementById("editor-add").addEventListener("click", () => {
-    const unit = list.lastElementChild.elements.namedItem("unit").value;
-    const row = addRow({ minutes: 5, seconds: 0, unit });
+    const row = addRow({ minutes: 5, seconds: 0 });
     updateRowNumbers();
     refreshPreview();
     row.elements.namedItem("minutes").focus();
@@ -110,7 +134,8 @@ export function createWorkoutEditor({ onPreview, onSave, onClose }) {
       case "duplicate": {
         const values = Object.fromEntries([...row.elements].filter(field => field.name)
           .map(field => [field.name, field.value]));
-        focus = addRow(values, row).elements.namedItem("minutes");
+        focus = addRow(values, row, row.dataset.percent).elements.namedItem("minutes");
+        showExistingTargets();
         break;
       }
       case "remove":

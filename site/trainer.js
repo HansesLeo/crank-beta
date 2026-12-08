@@ -3,7 +3,13 @@ const FTMS = 0x1826;
 const BIKE_DATA = 0x2ad2;
 const FEATURE = 0x2acc;
 const CONTROL = 0x2ad9;
+const MACHINE_STATUS = 0x2ada;
+const RESISTANCE_RANGE = 0x2ad6;
+const SET_TARGET_RESISTANCE = 0x04;
+const CONTROL_PERMISSION_LOST = 0xff;
+const INVALID_PARAMETER = 0x03;
 export const REQUEST_CONTROL = 0x00;
+export const CONTROL_NOT_PERMITTED = 0x05;
 export const SET_TARGET_POWER = 0x05;
 export const START = 0x07;
 export const STOP_OR_PAUSE = 0x08;
@@ -54,9 +60,9 @@ class BluetoothTrainer {
     if (result === 0x01) {
       this.pending.resolve();
     } else {
-      this.pending.reject(new Error(
-        `Trainer rejected ERG command 0x${this.pending.opcode.toString(16)} (result ${result}).`
-      ));
+      const error = new Error(`Trainer rejected command 0x${this.pending.opcode.toString(16)} (result ${result}).`);
+      error.result = result;
+      this.pending.reject(error);
     }
   }
 
@@ -66,7 +72,7 @@ class BluetoothTrainer {
     let timeout;
     const reply = new Promise((resolve, reject) => {
       this.pending = { opcode, resolve, reject };
-      timeout = setTimeout(() => reject(new Error("The trainer did not confirm the ERG command.")), 5000);
+      timeout = setTimeout(() => reject(new Error("The trainer did not confirm the command.")), 5000);
     });
     try {
       // A successful GATT write only confirms delivery. FTMS sends a separate result.
@@ -81,7 +87,7 @@ class BluetoothTrainer {
   }
 }
 
-export async function connectTrainer(onSample, onDisconnected) {
+export async function connectTrainer(onSample, onDisconnected, { resistance = false, onControlLost } = {}) {
   if (!navigator.bluetooth?.requestDevice) {
     throw new Error(BLUETOOTH_UNAVAILABLE);
   }
@@ -95,6 +101,15 @@ export async function connectTrainer(onSample, onDisconnected) {
     optionalServices: [FTMS]
   });
 
+  const removeListeners = [];
+  function listen(characteristic, handler) {
+    characteristic.addEventListener("characteristicvaluechanged", handler);
+    removeListeners.push(() => characteristic.removeEventListener("characteristicvaluechanged", handler));
+  }
+  function clearListeners() {
+    for (const remove of removeListeners) remove();
+  }
+
   try {
     const server = await device.gatt.connect();
     const service = await server.getPrimaryService(FTMS);
@@ -104,39 +119,73 @@ export async function connectTrainer(onSample, onDisconnected) {
     );
     const data = lookup(BIKE_DATA);
     const control = lookup(CONTROL);
-    if (!data) throw new Error("This device does not provide FTMS Indoor Bike Data.");
+    if (onSample && !data) throw new Error("This device does not provide FTMS Indoor Bike Data.");
     if (!control?.properties.write || !control.properties.indicate) {
-      throw new Error("This trainer does not expose the ERG control needed for planned workouts.");
+      throw new Error("This trainer does not expose the FTMS control point.");
     }
     const features = lookup(FEATURE);
     if (features?.properties.read) {
       const value = await features.readValue().catch(() => null);
-      if (value?.byteLength >= 8 && !(value.getUint32(4, true) & (1 << 3))) {
-        throw new Error("This trainer reports that target power control is unavailable.");
+      const targetBit = resistance ? 2 : 3;
+      if (value?.byteLength >= 8 && !(value.getUint32(4, true) & (1 << targetBit))) {
+        const target = resistance ? "resistance" : "power";
+        throw new Error(`This trainer reports that target ${target} control is unavailable.`);
       }
     }
 
     const trainer = new BluetoothTrainer(device, control);
-    data.addEventListener("characteristicvaluechanged", event => {
-      try {
-        onSample(decodeBikeData(event.target.value));
-      } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-      }
-    });
-    control.addEventListener("characteristicvaluechanged", event => trainer.receiveReply(event.target.value));
+    if (resistance) {
+      const value = await lookup(RESISTANCE_RANGE)?.readValue();
+      trainer.resistanceRange = readResistanceRange(value);
+    }
+    listen(control, event => trainer.receiveReply(event.target.value));
     await control.startNotifications();
-    await data.startNotifications();
+    if (onSample) {
+      listen(data, event => {
+        try {
+          onSample(decodeBikeData(event.target.value));
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+        }
+      });
+      await data.startNotifications();
+    }
+    const status = lookup(MACHINE_STATUS);
+    if (onControlLost && status?.properties.notify) {
+      listen(status, event => {
+        const value = event.target.value;
+        if (value.byteLength && value.getUint8(0) === CONTROL_PERMISSION_LOST) {
+          const error = new Error("Trainer control was lost.");
+          error.result = CONTROL_NOT_PERMITTED;
+          trainer.pending?.reject(error);
+          onControlLost(trainer);
+        }
+      });
+      await status.startNotifications().catch(() => {});
+    }
     if (!trainer.connected) throw new Error("Trainer disconnected during setup.");
     device.addEventListener("gattserverdisconnected", () => {
+      clearListeners();
       trainer.pending?.reject(new Error("Trainer disconnected."));
       onDisconnected(trainer);
     }, { once: true });
     return trainer;
   } catch (error) {
+    clearListeners();
     device.gatt.disconnect();
     throw error;
   }
+}
+
+function readResistanceRange(value) {
+  if (value?.byteLength >= 6) {
+    // The FTMS range and control point use integer values in tenths of a resistance level.
+    const minimum = value.getInt16(0, true);
+    const maximum = value.getInt16(2, true);
+    const increment = value.getUint16(4, true);
+    if (increment && maximum - minimum >= increment) return { minimum, maximum, increment };
+  }
+  throw new Error("This trainer did not provide an adjustable FTMS resistance range.");
 }
 
 export function demoTrainer(onSample) {
@@ -168,4 +217,18 @@ export function demoTrainer(onSample) {
 
 export function setPower(trainer, watts) {
   return trainer.command(SET_TARGET_POWER, [watts & 0xff, watts >> 8]);
+}
+
+export async function setResistance(trainer, level) {
+  const low = level & 0xff;
+  if (trainer.singleByteResistance) return trainer.command(SET_TARGET_RESISTANCE, [low]);
+  try {
+    await trainer.command(SET_TARGET_RESISTANCE, [low, (level >> 8) & 0xff]);
+  } catch (error) {
+    const { minimum, maximum } = trainer.resistanceRange;
+    // Older FTMS implementations use one byte. Retry only after an explicit parameter rejection.
+    if (error.result !== INVALID_PARAMETER || minimum < 0 || maximum > 255) throw error;
+    await trainer.command(SET_TARGET_RESISTANCE, [low]);
+    trainer.singleByteResistance = true;
+  }
 }

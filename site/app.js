@@ -1,8 +1,9 @@
 import {
   connectTrainer, demoTrainer, setPower, REQUEST_CONTROL, START, STOP_OR_PAUSE, STOP, PAUSE, BLUETOOTH_UNAVAILABLE
-} from "./trainer.js?v=4";
-import { createWorkoutEditor } from "./workout-editor.js?v=3";
-import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js?v=3";
+} from "./trainer.js?v=5";
+import { createVirtualShift } from "./virtual-shift.js?v=5";
+import { createWorkoutEditor } from "./workout-editor.js?v=5";
+import { MAX_TARGET_WATTS, readWorkoutFile, resolveWorkout, validFtp, validateWorkout } from "./workouts.js?v=5";
 
 const $ = id => document.getElementById(id);
 const ZONE_CEILINGS = [55, 75, 90, 105, 120];
@@ -34,6 +35,7 @@ let editorOpener = null;
 let plan = null;
 let trainer = null;
 let connecting = false;
+let shiftBusy = false;
 let ride = null;
 let wakeLock = null;
 let lastFtp = null;
@@ -149,6 +151,7 @@ function updateSetup() {
   $("edit-workout").textContent = $("saved-workout").value ? "Edit workout" : "Edit a copy";
   $("connect").textContent = trainer?.connected && !trainer.demo ? "Disconnect" : "Connect trainer";
   $("connect").disabled = connecting;
+  $("trainer-mode").disabled = connecting || shiftBusy;
   $("demo").disabled = connecting || Boolean(trainer?.demo);
   $("start").disabled = connecting || !trainer?.connected || !plan || plan.relative ||
     invalidFtp || Boolean(ftp && !limits) || Boolean(exceedsTarget);
@@ -530,7 +533,8 @@ async function runRide(state, connection) {
 }
 
 function startWorkout() {
-  if (ride || !$("workout-editor").hidden || $("start").disabled || !trainer?.connected || !plan || plan.relative) return;
+  if (ride || !$("virtual-shift").hidden || !$("workout-editor").hidden ||
+      $("start").disabled || !trainer?.connected || !plan || plan.relative) return;
   ride = {
     workout: plan, limits: readZones(), carry: $("carry").checked, index: 0,
     remaining: plan.intervals[0].seconds, elapsed: 0, offset: 0, riddenTargets: [],
@@ -618,6 +622,27 @@ const editor = createWorkoutEditor({
   },
   onSave: saveEditedWorkout,
   onClose: closeEditor
+});
+
+const virtualShift = createVirtualShift(busy => {
+  shiftBusy = busy;
+  $("trainer-mode").disabled = connecting || shiftBusy;
+});
+
+$("trainer-mode").addEventListener("change", async event => {
+  const shifting = event.target.value === "shift";
+  if (shifting) {
+    disconnect();
+    $("connection-status").textContent = navigator.bluetooth?.requestDevice
+      ? "Wake your trainer by pedaling, then connect." : BLUETOOTH_UNAVAILABLE;
+    virtualShift.show();
+  } else {
+    await virtualShift.close();
+  }
+  $("planned-connection").hidden = $("workout-panel").hidden = $("timeline").hidden = shifting;
+  $("virtual-shift").hidden = !shifting;
+  updateSetup();
+  window.scrollTo(0, 0);
 });
 
 $("connect").addEventListener("click", connect);
@@ -708,7 +733,10 @@ document.addEventListener("visibilitychange", () => {
   }
   if (!document.hidden) void keepScreenAwake();
 });
-window.addEventListener("pagehide", disconnect);
+window.addEventListener("pagehide", () => {
+  disconnect();
+  virtualShift.disconnect();
+});
 
 async function loadCatalogFile(filename) {
   const response = await fetch(new URL(filename, import.meta.url), { cache: "no-cache" });

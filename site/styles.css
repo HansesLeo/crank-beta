@@ -25,6 +25,18 @@ h1,h2,.digits,.brand-name{font-family:Space,Inter,sans-serif;font-weight:600}
 .glass h2:not(.label){font-size:1.65rem}
 .muted{color:var(--muted);line-height:1.5}
 .setup-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gap)}
+.setup-grid:has(#virtual-shift:not([hidden])){grid-template-columns:minmax(0,640px);justify-content:center}
+.connection-mode>*+*{margin-top:12px}
+.shift-console{
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+  gap:clamp(8px,2vw,24px);padding:clamp(8px,2vw,16px);
+  border:1px solid var(--track);border-radius:18px;background:#08150f54
+}
+.shift-console button{min-height:56px;padding-inline:8px}
+.shift-gear{text-align:center}
+.shift-gear .label{font-size:.72rem;letter-spacing:.07em}
+#virtual-gear{display:block;font-size:clamp(3rem,10vw,6rem);padding:4px 2px}
+#shift-pairing,#shift-status{font-size:.875rem;overflow-wrap:anywhere}
 .actions,.workout-actions,.zone-footer,.interval-heading,.remaining-heading,.metric-heading,.timeline-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .workout-actions,.remaining-heading,.metric-heading,.timeline-heading{justify-content:space-between}
 button,.button{font:600 .9rem Inter,system-ui;min-height:44px;padding:9px 17px;border:1px solid transparent;border-radius:25px;display:inline-flex;align-items:center;justify-content:center;color:#082117;background:var(--mint);cursor:pointer;white-space:nowrap}
@@ -66,9 +78,8 @@ input[type=checkbox]{accent-color:var(--mint);width:18px;height:18px}
 #editor-intervals{display:grid;gap:12px}
 .builder-interval{min-width:0;margin:0;padding:10px 12px 12px;border:1px solid #ffffff20;border-radius:15px;background:#08150f54}
 .builder-interval legend{padding:0 6px;font:600 1rem Space,Inter,sans-serif}
-.interval-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(90px,.7fr);gap:10px}
-.duration-fields,.target-fields{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.target-fields{grid-template-columns:minmax(0,.8fr) minmax(76px,1fr)}
+.interval-fields{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(85px,1fr));gap:10px}
+.duration-fields{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .interval-tools{margin-top:10px;gap:6px}
 .interval-tools button{padding-inline:10px}
 .interval-tools .text-button{padding-inline:8px}
@@ -148,6 +159,7 @@ dialog p{margin:12px 0 20px}
 @media(max-width:540px){
   .interval-fields{grid-template-columns:minmax(0,1fr)}
   .interval-fields>label{max-width:150px}
+  .shift-console button{font-size:.8rem}
 }
 @media(max-width:810px){
   .setup-grid{grid-template-columns:1fr}
